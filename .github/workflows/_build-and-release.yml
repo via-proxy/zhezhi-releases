@@ -215,12 +215,53 @@ jobs:
           path: _via-link
           token: ${{ secrets.SOURCE_READ_TOKEN }}
 
+      - name: Checkout via-core
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-core
+          ref: ${{ inputs.via_core_ref }}
+          path: _via-core
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Setup Go (with cache)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: _via-core/go.mod
+          cache: true
+          cache-dependency-path: _via-core/go.sum
+
       - name: Setup Java 17 (with Gradle cache)
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
+
+      - name: Build via-core.aar (android/arm64 & android/arm)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_ROOT:-}" ]; then
+            export ANDROID_NDK_HOME="${ANDROID_NDK_ROOT}"
+          fi
+          if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" ]; then
+            export ANDROID_NDK_HOME="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)"
+          fi
+          echo "Using ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-unset}"
+
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          export PATH="$(go env GOPATH)/bin:${PATH}"
+          gomobile init
+
+          mkdir -p _via-link/android/app/libs
+          (
+            cd _via-core
+            go get golang.org/x/mobile/bind@latest
+            gomobile bind -target=android/arm64,android/arm -androidapi=23 -ldflags="-s -w" \
+              -o ../_via-link/android/app/libs/via-core.aar ./mobile
+          )
+          ls -lh _via-link/android/app/libs/via-core.aar
 
       - name: Setup Flutter (with cache)
         uses: subosito/flutter-action@v2
