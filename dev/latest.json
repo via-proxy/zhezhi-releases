@@ -1,0 +1,27 @@
+{
+  "tag": "dev-20261207-200650-bb4bf54",
+  "env": "dev",
+  "forceUpdate": true,
+  "publishedAt": "2026-12-07T20:13:06Z",
+  "notes": "折纸 dev-20261207-200650-bb4bf54 (dev) 自动更新包",
+  "assets": {
+    "android-arm64-v8a": {
+      "name": "zhezhi-dev-dev-20261207-200650-bb4bf54-android-arm64-v8a.apk",
+      "size": 21301255,
+      "sha256": "7893f78ffd053ce62ae405331716b9061c3ee3c9614d1c5dbd6781c32a8899e7",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261207-200650-bb4bf54/zhezhi-dev-dev-20261207-200650-bb4bf54-android-arm64-v8a.apk"
+    },
+    "android-armeabi-v7a": {
+      "name": "zhezhi-dev-dev-20261207-200650-bb4bf54-android-armeabi-v7a.apk",
+      "size": 18981443,
+      "sha256": "753d267002a0e1f81921e948e2ad7853ea725d3f4608e24f5972ffcf805008a6",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261207-200650-bb4bf54/zhezhi-dev-dev-20261207-200650-bb4bf54-android-armeabi-v7a.apk"
+    },
+    "windows-x64": {
+      "name": "zhezhi-dev-dev-20261207-200650-bb4bf54-windows-x64.zip",
+      "size": 27117373,
+      "sha256": "14ce51a6727656fdc4d785208399bc5d0fd36308d1dd53dd8b21ff2b4db7b21f",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261207-200650-bb4bf54/zhezhi-dev-dev-20261207-200650-bb4bf54-windows-x64.zip"
+    }
+  }
+}
