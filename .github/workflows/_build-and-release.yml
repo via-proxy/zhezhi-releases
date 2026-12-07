@@ -52,6 +52,8 @@ jobs:
       release_prefix: ${{ steps.meta.outputs.release_prefix }}
       artifact_dir: ${{ steps.meta.outputs.artifact_dir }}
       via_link_sha: ${{ steps.meta.outputs.via_link_sha }}
+      build_name: ${{ steps.meta.outputs.build_name }}
+      build_number: ${{ steps.meta.outputs.build_number }}
     steps:
       - name: Checkout release repo
         uses: actions/checkout@v4
@@ -84,6 +86,15 @@ jobs:
             TAG="dev-${STAMP}-${SHORT_SHA}"
           fi
 
+          # Derive numeric X.Y.Z build_name compatible with Windows, Android, and macOS installers.
+          CLEAN_TAG="${TAG#v}"
+          if [[ "${CLEAN_TAG}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            BUILD_NAME="${CLEAN_TAG}"
+          else
+            BUILD_NAME="0.0.${GITHUB_RUN_NUMBER}"
+          fi
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+
           echo "app_env=${APP_ENV}" >> "$GITHUB_OUTPUT"
           echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
@@ -91,6 +102,8 @@ jobs:
           echo "release_prefix=${RELEASE_GROUP_PREFIX}" >> "$GITHUB_OUTPUT"
           echo "artifact_dir=${ARTIFACT_DIR}" >> "$GITHUB_OUTPUT"
           echo "via_link_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
 
   build-windows:
     name: Build Windows x64 (${{ inputs.app_env }})
@@ -159,8 +172,11 @@ jobs:
         run: |
           flutter pub get
           flutter build windows --release `
+            --build-name=${{ needs.prepare.outputs.build_name }} `
+            --build-number=${{ needs.prepare.outputs.build_number }} `
             --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} `
             --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} `
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.release_tag }} `
             --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
 
       - name: Package Windows x64 zip
@@ -229,8 +245,11 @@ jobs:
           flutter build apk --release \
             --split-per-abi \
             --target-platform android-arm,android-arm64 \
+            --build-name="${{ needs.prepare.outputs.build_name }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}" \
             --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
             --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.release_tag }} \
             --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
 
       - name: Package Android APKs
@@ -336,8 +355,11 @@ jobs:
           set -euo pipefail
           flutter pub get
           flutter build macos --release \
+            --build-name="${{ needs.prepare.outputs.build_name }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}" \
             --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
             --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.release_tag }} \
             --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
 
       - name: Bundle via-core and package macOS zip
@@ -512,6 +534,26 @@ jobs:
               fi
             done
           fi
+
+      - name: Write clickable download links to Job Summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+          {
+            echo "## 折纸 ${RELEASE_TAG} (${APP_ENV}) 下载地址"
+            echo ""
+            echo "- Release 页面：[${RELEASE_URL}](${RELEASE_URL})"
+            echo "- 清单文件：[\`${APP_ENV}/latest.json\`](https://gh-proxy.com/https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/${APP_ENV}/latest.json)"
+            echo ""
+            echo "| 文件 | 直连下载 | 国内加速下载 (gh-proxy.com) |"
+            echo "| :--- | :--- | :--- |"
+            for f in "${ARTIFACT_DIR}"/*; do
+              fname="$(basename "$f")"
+              dl="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${fname}"
+              echo "| \`${fname}\` | [GitHub](${dl}) | [加速下载](https://gh-proxy.com/${dl}) |"
+            done
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Delete temporary build artifacts from this run
         if: always()
