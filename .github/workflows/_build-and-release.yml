@@ -1,0 +1,528 @@
+name: Build and Release (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      app_env:
+        description: "Target environment (dev or prod)"
+        required: true
+        type: string
+      release_tag:
+        description: "Optional explicit release tag"
+        required: false
+        type: string
+        default: ""
+      via_link_ref:
+        description: "Git ref of via-proxy/via-link to build"
+        required: false
+        type: string
+        default: "main"
+      via_core_ref:
+        description: "Git ref of via-proxy/via-core to bundle"
+        required: false
+        type: string
+        default: "main"
+      build_macos:
+        description: "Whether to build macOS Intel & ARM64 packages"
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      SOURCE_READ_TOKEN:
+        description: "Read-only PAT with Contents:Read access to via-proxy/via-link and via-proxy/via-core"
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-${{ inputs.app_env }}-${{ github.ref }}
+  cancel-in-progress: ${{ inputs.app_env == 'dev' }}
+
+jobs:
+  prepare:
+    name: Prepare Metadata (${{ inputs.app_env }})
+    runs-on: ubuntu-latest
+    outputs:
+      app_env: ${{ steps.meta.outputs.app_env }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      keep_releases: ${{ steps.meta.outputs.keep_releases }}
+      release_prefix: ${{ steps.meta.outputs.release_prefix }}
+      artifact_dir: ${{ steps.meta.outputs.artifact_dir }}
+      via_link_sha: ${{ steps.meta.outputs.via_link_sha }}
+    steps:
+      - name: Checkout release repo
+        uses: actions/checkout@v4
+
+      - name: Resolve via-link commit SHA
+        id: link_sha
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="$(gh api "repos/via-proxy/via-link/commits/${{ inputs.via_link_ref }}" --jq '.sha')"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Load environment config & compute release tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ".github/ci/${{ inputs.app_env }}/env.sh"
+
+          SHORT_SHA="${{ steps.link_sha.outputs.sha }}"
+          SHORT_SHA="${SHORT_SHA::7}"
+          STAMP="$(date -u +%Y%m%d-%H%M%S)"
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          elif [ "${APP_ENV}" = "prod" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="dev-${STAMP}-${SHORT_SHA}"
+          fi
+
+          echo "app_env=${APP_ENV}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "keep_releases=${KEEP_RELEASES}" >> "$GITHUB_OUTPUT"
+          echo "release_prefix=${RELEASE_GROUP_PREFIX}" >> "$GITHUB_OUTPUT"
+          echo "artifact_dir=${ARTIFACT_DIR}" >> "$GITHUB_OUTPUT"
+          echo "via_link_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Build Windows x64 (${{ inputs.app_env }})
+    needs: prepare
+    runs-on: windows-latest
+    env:
+      APP_ENV: ${{ needs.prepare.outputs.app_env }}
+    steps:
+      - name: Checkout via-link
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-link
+          ref: ${{ inputs.via_link_ref }}
+          path: _via-link
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Checkout via-core
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-core
+          ref: ${{ inputs.via_core_ref }}
+          path: _via-core
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Setup Go (with cache)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: _via-core/go.mod
+          cache: true
+          cache-dependency-path: _via-core/go.sum
+
+      - name: Setup Flutter (with cache)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\Pub\Cache
+          key: pub-windows-${{ hashFiles('_via-link/pubspec.yaml', '_via-link/pubspec.lock') }}
+          restore-keys: |
+            pub-windows-
+
+      - name: Build via-core.exe (windows/amd64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "_via-link\core" | Out-Null
+          Push-Location "_via-core"
+          try {
+            $env:GOOS = "windows"
+            $env:GOARCH = "amd64"
+            go build -buildvcs=false -trimpath -ldflags="-s -w" -o "..\_via-link\core\via-core.exe" ./cmd/via-core
+          } finally {
+            Pop-Location
+          }
+          if (Test-Path "_via-core\assets\windows\amd64\wintun.dll") {
+            Copy-Item "_via-core\assets\windows\amd64\wintun.dll" "_via-link\core\wintun.dll" -Force
+          }
+
+      - name: Build Flutter Windows Release
+        working-directory: _via-link
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release `
+            --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} `
+            --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} `
+            --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
+
+      - name: Package Windows x64 zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $releaseDir = "_via-link\build\windows\x64\runner\Release"
+          Copy-Item "_via-link\core\via-core.exe" "$releaseDir\via-core.exe" -Force
+          if (Test-Path "_via-link\core\wintun.dll") {
+            Copy-Item "_via-link\core\wintun.dll" "$releaseDir\wintun.dll" -Force
+          }
+          $outDir = "${{ needs.prepare.outputs.artifact_dir }}"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $zipPath = Join-Path $outDir "zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-windows-x64.zip"
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath $zipPath -Force
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ needs.prepare.outputs.app_env }}-windows-x64
+          path: ${{ needs.prepare.outputs.artifact_dir }}/*.zip
+          retention-days: 2
+
+  build-android:
+    name: Build Android ARM64 & ARM32 (${{ inputs.app_env }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: ${{ needs.prepare.outputs.app_env }}
+    steps:
+      - name: Checkout via-link
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-link
+          ref: ${{ inputs.via_link_ref }}
+          path: _via-link
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Setup Java 17 (with Gradle cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Setup Flutter (with cache)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-linux-${{ hashFiles('_via-link/pubspec.yaml', '_via-link/pubspec.lock') }}
+          restore-keys: |
+            pub-linux-
+
+      - name: Build Android split APKs (arm64-v8a & armeabi-v7a)
+        working-directory: _via-link
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk --release \
+            --split-per-abi \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
+            --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
+
+      - name: Package Android APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT_DIR="${{ needs.prepare.outputs.artifact_dir }}"
+          mkdir -p "${OUT_DIR}"
+          cp _via-link/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-android-arm64-v8a.apk"
+          cp _via-link/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            "${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-android-armeabi-v7a.apk"
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ needs.prepare.outputs.app_env }}-android
+          path: ${{ needs.prepare.outputs.artifact_dir }}/*.apk
+          retention-days: 2
+
+  build-macos:
+    name: Build macOS ${{ matrix.arch }} (${{ inputs.app_env }})
+    needs: prepare
+    if: ${{ inputs.build_macos }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: intel
+            goarch: amd64
+            runner: macos-15-intel
+          - arch: arm64
+            goarch: arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    env:
+      APP_ENV: ${{ needs.prepare.outputs.app_env }}
+    steps:
+      - name: Checkout via-link
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-link
+          ref: ${{ inputs.via_link_ref }}
+          path: _via-link
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Checkout via-core
+        uses: actions/checkout@v4
+        with:
+          repository: via-proxy/via-core
+          ref: ${{ inputs.via_core_ref }}
+          path: _via-core
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+
+      - name: Setup Go (with cache)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: _via-core/go.mod
+          cache: true
+          cache-dependency-path: _via-core/go.sum
+
+      - name: Setup Flutter (with cache)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-macos-${{ matrix.arch }}-${{ hashFiles('_via-link/pubspec.yaml', '_via-link/pubspec.lock') }}
+          restore-keys: |
+            pub-macos-${{ matrix.arch }}-
+            pub-macos-
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            _via-link/macos/Pods
+          key: pods-macos-${{ matrix.arch }}-${{ hashFiles('_via-link/macos/Podfile.lock', '_via-link/pubspec.yaml') }}
+          restore-keys: |
+            pods-macos-${{ matrix.arch }}-
+            pods-macos-
+
+      - name: Build via-core (darwin/${{ matrix.goarch }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _via-link/core
+          (
+            cd _via-core
+            GOOS=darwin GOARCH="${{ matrix.goarch }}" go build -buildvcs=false -trimpath -ldflags="-s -w" -o ../_via-link/core/via-core ./cmd/via-core
+          )
+          chmod +x _via-link/core/via-core
+
+      - name: Build Flutter macOS Release
+        working-directory: _via-link
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build macos --release \
+            --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
+            --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
+
+      - name: Bundle via-core and package macOS zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_BUNDLE="$(find _via-link/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
+          if [ -z "${APP_BUNDLE}" ]; then
+            echo "macOS .app bundle not found" >&2
+            exit 1
+          fi
+          cp _via-link/core/via-core "${APP_BUNDLE}/Contents/MacOS/via-core"
+          chmod +x "${APP_BUNDLE}/Contents/MacOS/via-core"
+
+          OUT_DIR="${{ needs.prepare.outputs.artifact_dir }}"
+          mkdir -p "${OUT_DIR}"
+          ZIP_PATH="${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-macos-${{ matrix.arch }}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_PATH}"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ needs.prepare.outputs.app_env }}-macos-${{ matrix.arch }}
+          path: ${{ needs.prepare.outputs.artifact_dir }}/*.zip
+          retention-days: 2
+
+  publish-and-prune:
+    name: Publish Release & Keep Latest 2 (${{ inputs.app_env }})
+    needs: [prepare, build-windows, build-android, build-macos]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.build-windows.result == 'success' && needs.build-android.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_ENV: ${{ needs.prepare.outputs.app_env }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+      IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+      KEEP_RELEASES: ${{ needs.prepare.outputs.keep_releases }}
+      RELEASE_PREFIX: ${{ needs.prepare.outputs.release_prefix }}
+      ARTIFACT_DIR: ${{ needs.prepare.outputs.artifact_dir }}
+      VIA_LINK_SHA: ${{ needs.prepare.outputs.via_link_sha }}
+    steps:
+      - name: Download all platform build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ needs.prepare.outputs.artifact_dir }}
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${ARTIFACT_DIR}"
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE="折纸 ${RELEASE_TAG} (${APP_ENV})"
+          NOTES="环境：\`${APP_ENV}\` | 客户端提交：\`${VIA_LINK_SHA}\` | 包含 Windows x64、Android ARM64/ARM32、macOS Intel/ARM64。"
+
+          FLAGS=()
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            FLAGS+=(--prerelease)
+          fi
+
+          if gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${ARTIFACT_DIR}"/* -R "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${RELEASE_TAG}" "${ARTIFACT_DIR}"/* \
+              -R "${GITHUB_REPOSITORY}" \
+              --target main \
+              --title "${TITLE}" \
+              --notes "${NOTES}" \
+              "${FLAGS[@]}"
+          fi
+
+      - name: Publish env manifest (dev/latest.json or prod/latest.json)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, json, os, subprocess, datetime
+
+          env_name = os.environ["APP_ENV"]
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          art_dir = os.environ["ARTIFACT_DIR"]
+
+          key_suffixes = {
+              "windows-x64": "-windows-x64.zip",
+              "android-arm64-v8a": "-android-arm64-v8a.apk",
+              "android-armeabi-v7a": "-android-armeabi-v7a.apk",
+              "macos-intel": "-macos-intel.zip",
+              "macos-arm64": "-macos-arm64.zip",
+          }
+
+          assets = {}
+          for fname in sorted(os.listdir(art_dir)):
+              fpath = os.path.join(art_dir, fname)
+              if not os.path.isfile(fpath) or fname == "SHA256SUMS.txt":
+                  continue
+              for key, suffix in key_suffixes.items():
+                  if fname.endswith(suffix):
+                      h = hashlib.sha256()
+                      with open(fpath, "rb") as fh:
+                          for chunk in iter(lambda: fh.read(65536), b""):
+                              h.update(chunk)
+                      assets[key] = {
+                          "name": fname,
+                          "size": os.path.getsize(fpath),
+                          "sha256": h.hexdigest(),
+                          "url": f"https://github.com/{repo}/releases/download/{tag}/{fname}",
+                      }
+
+          manifest = {
+              "tag": tag,
+              "env": env_name,
+              "forceUpdate": True,
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "notes": f"折纸 {tag} ({env_name}) 自动更新包",
+              "assets": assets,
+          }
+
+          content_b64 = base64.b64encode((json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")).decode("ascii")
+          api_path = f"repos/{repo}/contents/{env_name}/latest.json"
+
+          sha = ""
+          probe = subprocess.run(["gh", "api", api_path, "--jq", ".sha"], capture_output=True, text=True)
+          if probe.returncode == 0:
+              sha = probe.stdout.strip()
+
+          payload = {
+              "message": f"chore({env_name}): update manifest for {tag}",
+              "content": content_b64,
+              "branch": "main",
+          }
+          if sha:
+              payload["sha"] = sha
+
+          subprocess.run(
+              ["gh", "api", "-X", "PUT", api_path, "--input", "-"],
+              input=json.dumps(payload),
+              text=True,
+              check=True,
+          )
+          print(f"Published {env_name}/latest.json to {repo}")
+          PY
+
+      - name: Prune old releases in this env group (keep latest 2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEEP="${KEEP_RELEASES}"
+
+          mapfile -t MATCHED_TAGS < <(
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq ".[] | select((.prerelease == (${IS_PRERELEASE})) and (.tag_name | startswith(\"${RELEASE_PREFIX}\"))) | .tag_name"
+          )
+
+          TOTAL="${#MATCHED_TAGS[@]}"
+          echo "Found ${TOTAL} releases in ${APP_ENV} group; keeping latest ${KEEP}."
+          if [ "${TOTAL}" -gt "${KEEP}" ]; then
+            for ((i=KEEP; i<TOTAL; i++)); do
+              OLD_TAG="${MATCHED_TAGS[$i]}"
+              echo "Deleting old ${APP_ENV} release: ${OLD_TAG}"
+              if [ "${APP_ENV}" = "dev" ]; then
+                gh release delete "${OLD_TAG}" -R "${GITHUB_REPOSITORY}" --yes --cleanup-tag || true
+              else
+                gh release delete "${OLD_TAG}" -R "${GITHUB_REPOSITORY}" --yes || true
+              fi
+            done
+          fi
+
+      - name: Delete temporary build artifacts from this run
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t ARTIFACT_IDS < <(
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+              --jq '.artifacts[].id'
+          )
+          for id in "${ARTIFACT_IDS[@]}"; do
+            echo "Deleting temporary artifact id=${id}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+          done

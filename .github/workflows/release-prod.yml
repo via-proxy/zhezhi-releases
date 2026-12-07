@@ -1,0 +1,37 @@
+name: Release Prod
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+      via_link_ref:
+        description: "via-link branch / tag / SHA to build"
+        required: false
+        default: "main"
+        type: string
+      via_core_ref:
+        description: "via-core branch / tag / SHA to bundle"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release-prod:
+    uses: ./.github/workflows/_build-and-release.yml
+    with:
+      app_env: prod
+      release_tag: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+      via_link_ref: ${{ inputs.via_link_ref || 'main' }}
+      via_core_ref: ${{ inputs.via_core_ref || 'main' }}
+      build_macos: true
+    secrets: inherit
