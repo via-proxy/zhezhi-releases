@@ -1,6 +1,8 @@
 name: Release Dev
 
 on:
+  repository_dispatch:
+    types: [release-dev]
   workflow_dispatch:
     inputs:
       via_link_ref:
@@ -28,7 +30,7 @@ jobs:
     uses: ./.github/workflows/_build-and-release.yml
     with:
       app_env: dev
-      via_link_ref: ${{ inputs.via_link_ref || 'main' }}
-      via_core_ref: ${{ inputs.via_core_ref || 'main' }}
-      build_macos: ${{ inputs.build_macos }}
+      via_link_ref: ${{ github.event.client_payload.via_link_ref || inputs.via_link_ref || 'main' }}
+      via_core_ref: ${{ github.event.client_payload.via_core_ref || inputs.via_core_ref || 'main' }}
+      build_macos: ${{ github.event_name == 'workflow_dispatch' && inputs.build_macos || true }}
     secrets: inherit

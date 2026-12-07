@@ -1,6 +1,8 @@
 name: Release Prod
 
 on:
+  repository_dispatch:
+    types: [release-prod]
   push:
     tags:
       - "v*"
@@ -30,8 +32,8 @@ jobs:
     uses: ./.github/workflows/_build-and-release.yml
     with:
       app_env: prod
-      release_tag: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
-      via_link_ref: ${{ inputs.via_link_ref || 'main' }}
-      via_core_ref: ${{ inputs.via_core_ref || 'main' }}
+      release_tag: ${{ github.event.client_payload.release_tag || (github.event_name == 'push' && github.ref_name) || inputs.release_tag }}
+      via_link_ref: ${{ github.event.client_payload.via_link_ref || inputs.via_link_ref || 'main' }}
+      via_core_ref: ${{ github.event.client_payload.via_core_ref || inputs.via_core_ref || 'main' }}
       build_macos: true
     secrets: inherit
