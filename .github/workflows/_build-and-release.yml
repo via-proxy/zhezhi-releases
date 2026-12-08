@@ -258,7 +258,7 @@ jobs:
           (
             cd _via-core
             go get golang.org/x/mobile/bind@latest
-            gomobile bind -trimpath -target=android/arm64,android/arm -androidapi=23 -ldflags="-s -w" \
+            gomobile bind -trimpath -target=android/arm64,android/arm -androidapi=23 -ldflags="-s -w -checklinkname=0" \
               -o ../_via-link/android/app/libs/via-core.aar ./mobile
           )
           ls -lh _via-link/android/app/libs/via-core.aar
