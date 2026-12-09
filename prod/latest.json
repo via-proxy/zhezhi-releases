@@ -2,37 +2,37 @@
   "tag": "v0.0.1",
   "env": "prod",
   "forceUpdate": true,
-  "publishedAt": "2026-12-07T21:16:57Z",
+  "publishedAt": "2026-12-09T10:57:38Z",
   "notes": "折纸 v0.0.1 (prod) 自动更新包",
   "assets": {
     "android-arm64-v8a": {
       "name": "zhezhi-prod-v0.0.1-android-arm64-v8a.apk",
-      "size": 21301255,
-      "sha256": "218bc2674be219f56223d479f655b6e682d56cdb42a61c8325fd4441ef65e68c",
+      "size": 26779785,
+      "sha256": "334fe7bb053c46da29a17f6c46eaeb4f241625d1e6331ab8a48992ca3ea5e694",
       "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-android-arm64-v8a.apk"
     },
     "android-armeabi-v7a": {
       "name": "zhezhi-prod-v0.0.1-android-armeabi-v7a.apk",
-      "size": 18981443,
-      "sha256": "9c71d62cbd9686a8ccd6f7c3f2790560be9b1f840ac0d35c9e9d2e53d28fc577",
+      "size": 27002783,
+      "sha256": "964f129d105b69ecf3f766635dd54727b73462ee2c114882e45d7319fe313fc6",
       "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-android-armeabi-v7a.apk"
     },
     "macos-arm64": {
       "name": "zhezhi-prod-v0.0.1-macos-arm64.zip",
-      "size": 33648298,
-      "sha256": "9ac4120bcd7263ee74d4d189a197604cdb146c15494167040fcfe3239341267c",
+      "size": 36016851,
+      "sha256": "adb287811ac52c705df6348eaa1e56b793d7cb41bad297aa3c455151bb3211c9",
       "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-macos-arm64.zip"
     },
     "macos-intel": {
       "name": "zhezhi-prod-v0.0.1-macos-intel.zip",
-      "size": 34550064,
-      "sha256": "01f6d480844616e15c637ead66e0d4e38270478bb67cb6fff5f3ccf322108bf9",
+      "size": 37065295,
+      "sha256": "93f4cb769811701329d22454e0773e8bf27798f0e8bdb921f511fd8f3a81178b",
       "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-macos-intel.zip"
     },
     "windows-x64": {
       "name": "zhezhi-prod-v0.0.1-windows-x64.zip",
-      "size": 27117353,
-      "sha256": "a108e92ddf6fcb14e5af68809346499f96501a16c8a9993cc5645dcee19acb8d",
+      "size": 28851311,
+      "sha256": "c17e04375741d2ab80515bc41e1ef69c40839e0901f21c7b3ade85b472d4e6b0",
       "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-windows-x64.zip"
     }
   }
