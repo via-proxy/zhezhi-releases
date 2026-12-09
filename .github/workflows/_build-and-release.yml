@@ -298,9 +298,12 @@ jobs:
           storeFile=zhezhi-release.jks
           EOF
 
-      - name: Build Android split APKs (arm64-v8a & armeabi-v7a)
+      - name: Build Android split APKs (direct channel: arm64-v8a & armeabi-v7a)
         working-directory: _via-link
         shell: bash
+        env:
+          ADMOB_ANDROID_APP_ID: ${{ needs.prepare.outputs.app_env == 'prod' && secrets.ADMOB_ANDROID_APP_ID || '' }}
+          ADMOB_REWARDED_UNIT_ID: ${{ needs.prepare.outputs.app_env == 'prod' && secrets.ADMOB_REWARDED_UNIT_ID || '' }}
         run: |
           set -euo pipefail
           flutter pub get
@@ -312,9 +315,30 @@ jobs:
             --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
             --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
             --dart-define=APP_VERSION=${{ needs.prepare.outputs.release_tag }} \
-            --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }}
+            --dart-define=GH_PROXY_URL=${{ vars.GH_PROXY_URL }} \
+            --dart-define=STORE_CHANNEL=direct \
+            --dart-define=ADMOB_REWARDED_UNIT_ID=${ADMOB_REWARDED_UNIT_ID}
 
-      - name: Package Android APKs
+      - name: Build Android Google Play AAB (prod google_play channel)
+        if: ${{ needs.prepare.outputs.app_env == 'prod' }}
+        working-directory: _via-link
+        shell: bash
+        env:
+          ADMOB_ANDROID_APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
+          ADMOB_REWARDED_UNIT_ID: ${{ secrets.ADMOB_REWARDED_UNIT_ID }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release \
+            --target-platform android-arm,android-arm64 \
+            --build-name="${{ needs.prepare.outputs.build_name }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}" \
+            --dart-define=APP_ENV=${{ needs.prepare.outputs.app_env }} \
+            --dart-define=APP_RELEASE_TAG=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=APP_VERSION=${{ needs.prepare.outputs.release_tag }} \
+            --dart-define=STORE_CHANNEL=google_play \
+            --dart-define=ADMOB_REWARDED_UNIT_ID=${ADMOB_REWARDED_UNIT_ID}
+
+      - name: Package Android APKs & AAB
         shell: bash
         run: |
           set -euo pipefail
@@ -324,12 +348,18 @@ jobs:
             "${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-android-arm64-v8a.apk"
           cp _via-link/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
             "${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-android-armeabi-v7a.apk"
+          if [ -f "_via-link/build/app/outputs/bundle/release/app-release.aab" ]; then
+            cp _via-link/build/app/outputs/bundle/release/app-release.aab \
+              "${OUT_DIR}/zhezhi-${{ needs.prepare.outputs.app_env }}-${{ needs.prepare.outputs.release_tag }}-android-google-play.aab"
+          fi
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
           name: build-${{ needs.prepare.outputs.app_env }}-android
-          path: ${{ needs.prepare.outputs.artifact_dir }}/*.apk
+          path: |
+            ${{ needs.prepare.outputs.artifact_dir }}/*.apk
+            ${{ needs.prepare.outputs.artifact_dir }}/*.aab
           retention-days: 2
 
   build-macos:
