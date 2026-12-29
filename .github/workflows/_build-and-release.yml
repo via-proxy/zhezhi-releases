@@ -158,12 +158,15 @@ jobs:
           try {
             $env:GOOS = "windows"
             $env:GOARCH = "amd64"
-            go build -buildvcs=false -trimpath -ldflags="-s -w" -o "..\_via-link\core\via-core.exe" ./cmd/via-core
+            go build -buildvcs=false -trimpath -ldflags="-s -w -checklinkname=0" -o "..\_via-link\core\via-core.exe" ./cmd/via-core
           } finally {
             Pop-Location
           }
           if (Test-Path "_via-core\assets\windows\amd64\wintun.dll") {
             Copy-Item "_via-core\assets\windows\amd64\wintun.dll" "_via-link\core\wintun.dll" -Force
+          }
+          if (Test-Path "_via-core\assets\windows\amd64\via_openvpn.dll") {
+            Copy-Item "_via-core\assets\windows\amd64\via_openvpn.dll" "_via-link\core\via_openvpn.dll" -Force
           }
 
       - name: Build Flutter Windows Release
@@ -187,6 +190,9 @@ jobs:
           Copy-Item "_via-link\core\via-core.exe" "$releaseDir\via-core.exe" -Force
           if (Test-Path "_via-link\core\wintun.dll") {
             Copy-Item "_via-link\core\wintun.dll" "$releaseDir\wintun.dll" -Force
+          }
+          if (Test-Path "_via-link\core\via_openvpn.dll") {
+            Copy-Item "_via-link\core\via_openvpn.dll" "$releaseDir\via_openvpn.dll" -Force
           }
           $outDir = "${{ needs.prepare.outputs.artifact_dir }}"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
@@ -236,6 +242,43 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+
+      - name: Cache embedded OpenVPN 3 Android static libraries
+        id: ovpn_cache
+        uses: actions/cache@v4
+        with:
+          path: _via-core/native/openvpn/prebuilt/android
+          key: ovpn3-android-v1-229ba9f7-${{ hashFiles('_via-core/native/openvpn/CMakeLists.txt', '_via-core/native/openvpn/bridge.h', '_via-core/native/openvpn/bridge.cpp', '_via-core/native/openvpn/build_android.sh') }}
+
+      - name: Build embedded OpenVPN 3 static libraries (arm64-v8a & armeabi-v7a)
+        if: steps.ovpn_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_ROOT:-}" ]; then
+            export ANDROID_NDK_HOME="${ANDROID_NDK_ROOT}"
+          fi
+          if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" ]; then
+            export ANDROID_NDK_HOME="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)"
+          fi
+          echo "Using ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-unset}"
+
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          fi
+
+          VENDOR_REPO="_vendor_usque"
+          rm -rf "${VENDOR_REPO}"
+          git init "${VENDOR_REPO}"
+          git -C "${VENDOR_REPO}" remote add origin https://github.com/GeorgeXie2333/usque-app.git
+          git -C "${VENDOR_REPO}" sparse-checkout init --cone
+          git -C "${VENDOR_REPO}" sparse-checkout set third_party
+          git -C "${VENDOR_REPO}" fetch --depth 1 origin 229ba9f7a3028d03c20029c1b717eb1f65a942d0
+          git -C "${VENDOR_REPO}" checkout --detach FETCH_HEAD
+
+          VIA_OPENVPN_VENDOR="$(pwd)/${VENDOR_REPO}/third_party" ANDROID_API=23 \
+            bash _via-core/native/openvpn/build_android.sh arm64-v8a armeabi-v7a
+          rm -rf "${VENDOR_REPO}"
 
       - name: Build via-core.aar (android/arm64 & android/arm)
         shell: bash
