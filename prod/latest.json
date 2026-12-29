@@ -1,39 +1,39 @@
 {
-  "tag": "v0.0.1",
+  "tag": "v0.0.2",
   "env": "prod",
   "forceUpdate": true,
-  "publishedAt": "2026-12-09T10:57:38Z",
-  "notes": "折纸 v0.0.1 (prod) 自动更新包",
+  "publishedAt": "2026-12-29T01:49:51Z",
+  "notes": "折纸 v0.0.2 (prod) 自动更新包",
   "assets": {
     "android-arm64-v8a": {
-      "name": "zhezhi-prod-v0.0.1-android-arm64-v8a.apk",
-      "size": 26779785,
-      "sha256": "334fe7bb053c46da29a17f6c46eaeb4f241625d1e6331ab8a48992ca3ea5e694",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-android-arm64-v8a.apk"
+      "name": "zhezhi-prod-v0.0.2-android-arm64-v8a.apk",
+      "size": 26826986,
+      "sha256": "b038df75ca05d63a4d3656836ea4f187f6843fb09551b06fff4b7e9f11f80127",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.2/zhezhi-prod-v0.0.2-android-arm64-v8a.apk"
     },
     "android-armeabi-v7a": {
-      "name": "zhezhi-prod-v0.0.1-android-armeabi-v7a.apk",
-      "size": 27002783,
-      "sha256": "964f129d105b69ecf3f766635dd54727b73462ee2c114882e45d7319fe313fc6",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-android-armeabi-v7a.apk"
+      "name": "zhezhi-prod-v0.0.2-android-armeabi-v7a.apk",
+      "size": 27080744,
+      "sha256": "1e375747d8b52f25043d005b26c4431667428b34259f7f93b849caeb59e70c85",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.2/zhezhi-prod-v0.0.2-android-armeabi-v7a.apk"
     },
     "macos-arm64": {
-      "name": "zhezhi-prod-v0.0.1-macos-arm64.zip",
-      "size": 36016851,
-      "sha256": "adb287811ac52c705df6348eaa1e56b793d7cb41bad297aa3c455151bb3211c9",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-macos-arm64.zip"
+      "name": "zhezhi-prod-v0.0.2-macos-arm64.zip",
+      "size": 36303961,
+      "sha256": "ec6591df10f405dad59e4b32585ded7c8c96b8857d2b986b1bf87894e2fad076",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.2/zhezhi-prod-v0.0.2-macos-arm64.zip"
     },
     "macos-intel": {
-      "name": "zhezhi-prod-v0.0.1-macos-intel.zip",
-      "size": 37065295,
-      "sha256": "93f4cb769811701329d22454e0773e8bf27798f0e8bdb921f511fd8f3a81178b",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-macos-intel.zip"
+      "name": "zhezhi-prod-v0.0.2-macos-intel.zip",
+      "size": 37354357,
+      "sha256": "b817d58c55430090d406edac03c5011f30ef0c2de7cffd5d741b15b0d23aa251",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.2/zhezhi-prod-v0.0.2-macos-intel.zip"
     },
     "windows-x64": {
-      "name": "zhezhi-prod-v0.0.1-windows-x64.zip",
-      "size": 28851311,
-      "sha256": "c17e04375741d2ab80515bc41e1ef69c40839e0901f21c7b3ade85b472d4e6b0",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.1/zhezhi-prod-v0.0.1-windows-x64.zip"
+      "name": "zhezhi-prod-v0.0.2-windows-x64.zip",
+      "size": 28942199,
+      "sha256": "25f8494c4579a5b2947e621bd1b079d55a0d8382e4c963708517c1e5234f95ec",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/v0.0.2/zhezhi-prod-v0.0.2-windows-x64.zip"
     }
   }
 }
