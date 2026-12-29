@@ -418,7 +418,7 @@ jobs:
             runner: macos-15-intel
           - arch: arm64
             goarch: arm64
-            runner: macos-15
+            runner: macos-latest
     runs-on: ${{ matrix.runner }}
     env:
       APP_ENV: ${{ needs.prepare.outputs.app_env }}
