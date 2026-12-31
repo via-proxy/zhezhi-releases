@@ -1,39 +1,39 @@
 {
-  "tag": "dev-20261231-113531-10a921b",
+  "tag": "dev-20261231-125223-0a18b42",
   "env": "dev",
   "forceUpdate": true,
-  "publishedAt": "2026-12-31T11:50:49Z",
-  "notes": "折纸 dev-20261231-113531-10a921b (dev) 自动更新包",
+  "publishedAt": "2026-12-31T13:04:26Z",
+  "notes": "折纸 dev-20261231-125223-0a18b42 (dev) 自动更新包",
   "assets": {
     "android-arm64-v8a": {
-      "name": "zhezhi-dev-dev-20261231-113531-10a921b-android-arm64-v8a.apk",
-      "size": 32032330,
-      "sha256": "245277ee6e54fee0a8c97d030b46982b6bd21f56db3746f695edd7694b29b342",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-113531-10a921b/zhezhi-dev-dev-20261231-113531-10a921b-android-arm64-v8a.apk"
+      "name": "zhezhi-dev-dev-20261231-125223-0a18b42-android-arm64-v8a.apk",
+      "size": 32033386,
+      "sha256": "0a79908a328510f3653a61d8cdf638df86f040416b73aee0f67356505bc4e703",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-125223-0a18b42/zhezhi-dev-dev-20261231-125223-0a18b42-android-arm64-v8a.apk"
     },
     "android-armeabi-v7a": {
-      "name": "zhezhi-dev-dev-20261231-113531-10a921b-android-armeabi-v7a.apk",
-      "size": 31835262,
-      "sha256": "567bbd0bb9041ec0f19e2a24f637a7471f61cdd46b1d95ad69cd65bee030208d",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-113531-10a921b/zhezhi-dev-dev-20261231-113531-10a921b-android-armeabi-v7a.apk"
+      "name": "zhezhi-dev-dev-20261231-125223-0a18b42-android-armeabi-v7a.apk",
+      "size": 31836202,
+      "sha256": "9d2be957698467975225dad69a2c3b056557391c20c603582f2b7974ba904553",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-125223-0a18b42/zhezhi-dev-dev-20261231-125223-0a18b42-android-armeabi-v7a.apk"
     },
     "macos-arm64": {
-      "name": "zhezhi-dev-dev-20261231-113531-10a921b-macos-arm64.zip",
-      "size": 36588968,
-      "sha256": "7832780cf13b7d36b463502a33df4b455211ea6c9c5a7098c379ea6909ac4981",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-113531-10a921b/zhezhi-dev-dev-20261231-113531-10a921b-macos-arm64.zip"
+      "name": "zhezhi-dev-dev-20261231-125223-0a18b42-macos-arm64.zip",
+      "size": 36590826,
+      "sha256": "3e540a1915479ebc395c19e3e0470f83422e10fb4db2a16d6d241c5d75bd586a",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-125223-0a18b42/zhezhi-dev-dev-20261231-125223-0a18b42-macos-arm64.zip"
     },
     "macos-intel": {
-      "name": "zhezhi-dev-dev-20261231-113531-10a921b-macos-intel.zip",
-      "size": 37756299,
-      "sha256": "ed1e5791a371827ef46816b95f49ffcddcac49ed26aae894078a48eb4cad2b59",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-113531-10a921b/zhezhi-dev-dev-20261231-113531-10a921b-macos-intel.zip"
+      "name": "zhezhi-dev-dev-20261231-125223-0a18b42-macos-intel.zip",
+      "size": 37757844,
+      "sha256": "435a3544f8c091055d2dddfddd28dfaff5640be69e3ea745b9f8abf4a9a90d96",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-125223-0a18b42/zhezhi-dev-dev-20261231-125223-0a18b42-macos-intel.zip"
     },
     "windows-x64": {
-      "name": "zhezhi-dev-dev-20261231-113531-10a921b-windows-x64.zip",
-      "size": 30046248,
-      "sha256": "29a294562cf3fb1dd138108b3d0cbb7ad3ac8a9c7b36bc9b2729ef1b5fc1f1ea",
-      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-113531-10a921b/zhezhi-dev-dev-20261231-113531-10a921b-windows-x64.zip"
+      "name": "zhezhi-dev-dev-20261231-125223-0a18b42-windows-x64.zip",
+      "size": 30047585,
+      "sha256": "e610c716a14aaa1684647205e688f02a586cdea3a723b0092c488a9b2137853e",
+      "url": "https://github.com/via-proxy/zhezhi-releases/releases/download/dev-20261231-125223-0a18b42/zhezhi-dev-dev-20261231-125223-0a18b42-windows-x64.zip"
     }
   }
 }
